@@ -1,0 +1,322 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -544,
+        0
+      ],
+      "id": "6cb711a3-5100-416d-9bf8-675c8589a277",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\nYou are an AI complaint analyst working for PakRoute Logistics.\n\nAnalyze the customer complaint provided below.\n\nCUSTOMER NAME:\n{{ $json.customer_name }}\n\nSOURCE CHANNEL:\n{{ $json.source_channel }}\n\nCOMPLAINT MESSAGE:\n{{ $json.message }}\n\nYour task is to classify and analyze the complaint.\n\nFollow these rules:\n\n1. CATEGORY must be exactly one of:\nDELIVERY, DAMAGED_PRODUCT, WRONG_PRODUCT, REFUND, CUSTOMER_SERVICE, OTHER.\n\n2. PRIORITY must be exactly one of:\nCRITICAL, HIGH, MEDIUM, LOW.\n\n3. SENTIMENT must be exactly one of:\nPOSITIVE, NEUTRAL, NEGATIVE.\n\n4. SUMMARY:\nWrite a concise summary of the customer's issue.\n\n5. RECOMMENDED_ACTION:\nSuggest a practical action for the support team.\n\n6. ESCALATION_REQUIRED:\nReturn true when the complaint requires management intervention or urgent attention. Otherwise return false.\n\nReturn only a valid JSON object with these exact fields:\n\n{\n  \"category\": \"\",\n  \"priority\": \"\",\n  \"sentiment\": \"\",\n  \"summary\": \"\",\n  \"recommended_action\": \"\",\n  \"escalation_required\": false\n}\n\nDo not include Markdown formatting or additional commentary.\n",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        240,
+        -176
+      ],
+      "id": "35344266-1ea4-47d3-a045-c8bdd7c73daa",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openrouter/free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        -176
+      ],
+      "id": "914e15ed-af0f-4b3c-a668-22c3542f7e33",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "VkNSCmleZ9N0QF5k",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"category\": \"DELIVERY\",\n  \"priority\": \"HIGH\",\n  \"sentiment\": \"NEGATIVE\",\n  \"summary\": \"Shipment delayed for four days with no support update.\",\n  \"recommended_action\": \"Contact the carrier, investigate the shipment delay, and update the customer.\",\n  \"escalation_required\": false\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        576,
+        -160
+      ],
+      "id": "c18e9428-fe10-4126-9eb4-ef17825d5e88",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "data.complaints",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        -112,
+        0
+      ],
+      "id": "df03ffb0-7590-4a29-a1d7-3e9b7d464c9f",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "20bd26ab-4c99-4aab-97ae-84909bb26690",
+              "name": "=complaint_id",
+              "value": "={{ String($json.id).trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "813d8da5-a960-4789-b0d1-d16a37f187d5",
+              "name": "=claim_token",
+              "value": "={{ String($json.claim_token).trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "aff34d7e-6dd9-477d-a87f-c8496de9322f",
+              "name": "=category",
+              "value": "={{ String($json.output.category).trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "3a1b3537-ae64-4276-921f-84e2e5264046",
+              "name": "=priority",
+              "value": "={{ String($json.output.priority).trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "5ad75744-618a-4944-974d-0720ed8f96ec",
+              "name": "=sentiment",
+              "value": "={{ String($json.output.sentiment).trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "644f3729-80e8-4e87-b2ab-12b272dd9ba5",
+              "name": "=summary",
+              "value": "={{ String($json.output.summary).trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "e25186d7-07a8-4781-a04a-60e5ce34e906",
+              "name": "=recommended_action",
+              "value": "={{ String($json.output.recommended_action).trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "7bf69dcb-5177-4b60-98ec-e0aeb1b3491f",
+              "name": "=escalation_required",
+              "value": "={{ $json.output.escalation_required === true || String($json.output.escalation_required).trim().toLowerCase() === 'true' }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        432,
+        16
+      ],
+      "id": "f13159ee-3ac3-4561-acdf-79100d07957c",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        192,
+        16
+      ],
+      "id": "088c5538-a715-4c1f-a71b-a0c93ebb5455",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:3000/api/v1/complaints/processing/result",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "6a366d4bbda9cef39dd31107051f37d20ccdf451831b518124ca4dbede33c641"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        656,
+        16
+      ],
+      "id": "f64e4246-0a3a-4198-8d83-6459d67a5d2c",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:3000/api/v1/complaints/processing/claim",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "6a366d4bbda9cef39dd31107051f37d20ccdf451831b518124ca4dbede33c641"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"worker_id\": \"n8n-local-worker\",\n  \"limit\": 1,\n  \"lease_seconds\": 300\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -320,
+        0
+      ],
+      "id": "6832fe18-bb20-4f78-a331-81a98408ffe7",
+      "name": "HTTP Request"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a92acaf6-bb46-4303-abee-77773b6afe78",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "87c0617510e35afd255c7a52ce30149675efda98846a1f4fc97e42125db401e0"
+  },
+  "nodeGroups": [],
+  "id": "8QvddlQ0h5gpuSDR",
+  "tags": []
+}
