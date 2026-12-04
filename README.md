@@ -2,30 +2,30 @@
 
 An AI-powered complaint processing and routing backend built with **NestJS, PostgreSQL, Prisma ORM, and n8n**.
 
-The application receives customer complaints, stores them, makes them available to an n8n automation workflow for AI analysis, and routes them to the appropriate operational queue based on their priority. Critical complaints require human approval before they can proceed.
+The application receives customer complaints, stores them, makes them available to an n8n automation workflow for AI analysis, and routes them to the appropriate operational queue based on priority. Critical complaints require human approval before they can proceed.
 
 ---
 
 ## Table of Contents
 
-1. [Project Overview](#project-overview)
-2. [Core Features](#core-features)
-3. [Technology Stack](#technology-stack)
-4. [System Architecture](#system-architecture)
-5. [Complaint Processing Lifecycle](#complaint-processing-lifecycle)
-6. [Queue Management](#queue-management)
-7. [Human Approval Workflow](#human-approval-workflow)
-8. [Prerequisites](#prerequisites)
-9. [Getting Started](#getting-started)
-10. [Environment Configuration](#environment-configuration)
-11. [Database Setup](#database-setup)
-12. [Running the Application](#running-the-application)
-13. [API Reference](#api-reference)
-14. [n8n Integration](#n8n-integration)
-15. [Processing Reliability](#processing-reliability)
-16. [Project Structure](#project-structure)
-17. [Security Considerations](#security-considerations)
-18. [Current Scope and Future Enhancements](#current-scope-and-future-enhancements)
+1. [Project Overview](#1-project-overview)
+2. [Core Features](#2-core-features)
+3. [Technology Stack](#3-technology-stack)
+4. [System Architecture](#4-system-architecture)
+5. [Complaint Processing Lifecycle](#5-complaint-processing-lifecycle)
+6. [Queue Management](#6-queue-management)
+7. [Human Approval Workflow](#7-human-approval-workflow)
+8. [Prerequisites](#8-prerequisites)
+9. [Getting Started](#9-getting-started)
+10. [Environment Configuration](#10-environment-configuration)
+11. [Database Setup](#11-database-setup)
+12. [Running the Application](#12-running-the-application)
+13. [API Reference](#13-api-reference)
+14. [n8n Integration and Workflow Setup](#14-n8n-integration-and-workflow-setup)
+15. [Processing Reliability](#15-processing-reliability)
+16. [Project Structure](#16-project-structure)
+17. [Security Considerations](#17-security-considerations)
+18. [Current Scope and Future Enhancements](#18-current-scope-and-future-enhancements)
 
 ---
 
@@ -108,7 +108,7 @@ Critical complaints are sent for human approval instead of being automatically p
 
 ## 4. System Architecture
 
-The application follows a service-oriented integration architecture.
+The application follows an integration-layer architecture.
 
 ```text
                 Complaint Sources
@@ -194,8 +194,6 @@ n8n must not connect directly to PostgreSQL.
 
 ## 5. Complaint Processing Lifecycle
 
-The primary complaint lifecycle is:
-
 ```text
 RECEIVED
     |
@@ -262,7 +260,7 @@ When NestJS receives a valid AI result with priority `CRITICAL`:
 1. The complaint is assigned to the CRITICAL queue.
 2. Its processing status becomes `AWAITING_APPROVAL`.
 3. A pending approval record is created.
-4. An authorized reviewer submits an approval decision.
+4. A reviewer submits an approval decision.
 
 ### Approval outcomes
 
@@ -281,10 +279,10 @@ When NestJS receives a valid AI result with priority `CRITICAL`:
 
 Install the following before setting up the project:
 
-- Node.js (compatible with the project's dependencies; Node.js 24 was used during development).
+- Node.js (Node.js 24 was used during development).
 - npm.
 - PostgreSQL.
-- Docker Desktop (optional, recommended for running PostgreSQL).
+- Docker Desktop (optional, recommended for running PostgreSQL and n8n).
 - Git.
 - Postman or another API client.
 - n8n Community Edition for AI workflow integration.
@@ -310,12 +308,6 @@ npm install
 ```
 
 Create your environment configuration:
-
-```bash
-cp .env.example .env
-```
-
-On Windows PowerShell, you can also use:
 
 ```powershell
 Copy-Item .env.example .env
@@ -372,15 +364,13 @@ Configure the `DATABASE_URL` environment variable.
 
 The project uses Prisma 6.19.3.
 
-Install the Prisma CLI and client using the versions specified in `package.json` and `package-lock.json`.
-
 Generate the Prisma Client:
 
 ```bash
 npx prisma generate
 ```
 
-Apply database migrations:
+Apply committed database migrations:
 
 ```bash
 npx prisma migrate deploy
@@ -537,4 +527,297 @@ The claim endpoint returns eligible complaints and their claim tokens.
 ### Example: Submit AI Processing Result
 
 ```http
-POST /api/v1/complaints/processing
+POST /api/v1/complaints/processing/result
+Content-Type: application/json
+x-api-key: YOUR_N8N_API_KEY
+```
+
+```json
+{
+  "complaint_id": "COMPLAINT_UUID",
+  "claim_token": "CLAIM_TOKEN_UUID",
+  "category": "DELIVERY",
+  "priority": "HIGH",
+  "sentiment": "NEGATIVE",
+  "summary": "Shipment delayed for four days without a customer update.",
+  "recommended_action": "Investigate the shipment delay and contact the customer with an update.",
+  "escalation_required": false
+}
+```
+
+Supported categories:
+
+- DELIVERY
+- DAMAGED_PRODUCT
+- WRONG_PRODUCT
+- REFUND
+- CUSTOMER_SERVICE
+- OTHER
+
+Supported priorities:
+
+- CRITICAL
+- HIGH
+- MEDIUM
+- LOW
+
+Supported sentiments:
+
+- POSITIVE
+- NEUTRAL
+- NEGATIVE
+
+### Example: Submit an Approval Decision
+
+```http
+POST /api/v1/complaints/approvals/decision
+Content-Type: application/json
+```
+
+```json
+{
+  "complaint_id": "COMPLAINT_UUID",
+  "decision": "APPROVED",
+  "reviewer": "Operations Manager",
+  "comments": "Verified the shipment urgency. Approved for priority handling."
+}
+```
+
+Supported decisions:
+
+- APPROVED
+- REJECTED
+
+Refer to the DTOs and controllers for the complete request and response contracts.
+
+## 14. n8n Integration and Workflow Setup
+
+The AI processing workflow is maintained in this repository alongside the NestJS application.
+
+### Repository Location
+
+```text
+n8n/
+├── workflows/
+│   └── complaint-triage-workflow.json
+│
+└── README.md
+```
+
+The exported workflow JSON is the version-controlled definition of the n8n automation.
+
+### Workflow Responsibilities
+
+The current workflow performs these operations:
+
+1. Manual Trigger.
+2. Claim Complaints HTTP Request.
+3. Split Out complaints into individual items.
+4. AI Agent connected to an OpenRouter Chat Model.
+5. Structured Output Parser.
+6. Merge original complaint information with AI results.
+7. Edit Fields to prepare the API payload.
+8. Submit Processing Result HTTP Request.
+
+### Local n8n Setup
+
+The n8n instance runs through Docker Compose.
+
+The web interface is available at:
+
+```text
+http://localhost:5678
+```
+
+When n8n runs inside Docker and NestJS runs directly on Windows, use:
+
+```text
+http://host.docker.internal:3000
+```
+
+from n8n HTTP Request nodes.
+
+Do not use `localhost:3000` inside the n8n container to access the Windows-hosted NestJS application.
+
+### Importing the Workflow
+
+To recreate the workflow from the repository:
+
+1. Start your local n8n instance.
+2. Open `http://localhost:5678`.
+3. Select the option to import a workflow from a file.
+4. Select `n8n/workflows/complaint-triage-workflow.json`.
+5. Reconnect or configure the required credentials.
+6. Verify the HTTP Request node URLs and authentication headers.
+7. Save the workflow.
+8. Execute it manually to verify the integration.
+
+### Credentials and Configuration
+
+The workflow requires:
+
+- An OpenRouter API credential configured in n8n.
+- The NestJS API key configured for HTTP Request authentication.
+- Correct NestJS API URLs.
+
+Use the `x-api-key` header for protected processing endpoints.
+
+Credentials should be configured separately in each n8n environment. Do not commit credential secrets or API keys to this repository.
+
+### Updating the Workflow
+
+Whenever the n8n workflow changes:
+
+1. Open the latest workflow in n8n.
+2. Test the changes.
+3. Export or download the updated workflow JSON.
+4. Replace the existing file in `n8n/workflows/`.
+5. Review the exported JSON for hardcoded secrets.
+6. Commit the updated workflow to Git.
+
+This keeps workflow changes version-controlled alongside backend changes.
+
+### n8n Documentation
+
+Additional setup and operational instructions are maintained in:
+
+`n8n/README.md`
+
+## 15. Processing Reliability
+
+The system includes several mechanisms to protect against duplicate processing and incomplete operations.
+
+### Atomic Claiming
+
+Complaints are claimed using PostgreSQL row locking and `SKIP LOCKED`.
+
+This allows multiple workers to claim eligible complaints without claiming the same record simultaneously.
+
+### Claim Tokens
+
+Every claim receives a unique token.
+
+The processing-result and processing-failure endpoints validate the token before accepting updates.
+
+Stale workers cannot submit results using an outdated claim token.
+
+### Claim Lease
+
+Claims have a configurable expiration time.
+
+If a worker fails to complete processing before the lease expires, the complaint can become eligible for another attempt.
+
+### Retry Policy
+
+The maximum number of processing attempts is three.
+
+- Attempts below three: complaint can return to `RECEIVED`.
+- Third failed attempt: complaint becomes `FAILED`.
+
+### Idempotency
+
+Repeated submission of the same completed processing result is handled idempotently when the completed claim token and submitted analysis match.
+
+Conflicting duplicate submissions are rejected.
+
+## 16. Project Structure
+
+The following illustrates the intended repository organization. Keep the actual NestJS module and directory names aligned with the implementation.
+
+```text
+complaint-triage-api/
+│
+├── n8n/
+│   ├── workflows/
+│   │   └── complaint-triage-workflow.json
+│   │
+│   └── README.md
+│
+├── prisma/
+│   ├── migrations/
+│   └── schema.prisma
+│
+├── src/
+│   ├── common/
+│   │   └── guards/
+│   │
+│   ├── complaints/
+│   │
+│   ├── processing/
+│   │
+│   ├── approvals/
+│   │
+│   ├── queues/
+│   │
+│   ├── prisma/
+│   │
+│   ├── app.module.ts
+│   └── main.ts
+│
+├── test/
+├── .env.example
+├── .gitignore
+├── package.json
+├── package-lock.json
+├── prisma.config.ts
+└── README.md
+```
+
+### Important Repository Files
+
+| File | Purpose |
+|---|---|
+| `README.md` | Main project documentation and setup instructions |
+| `n8n/README.md` | n8n workflow setup and import instructions |
+| `n8n/workflows/complaint-triage-workflow.json` | Exported n8n workflow |
+| `prisma/schema.prisma` | Prisma database schema |
+| `prisma/migrations/` | Database migration history |
+| `.env.example` | Environment configuration template |
+| `.gitignore` | Files excluded from version control |
+
+## 17. Security Considerations
+
+- Keep `.env` out of version control.
+- Never expose the n8n API key in public repositories.
+- Validate all external input using DTOs.
+- Protect processing endpoints with API-key authentication.
+- Do not expose internal claim tokens and lease details through ordinary complaint-detail responses.
+- Keep database credentials private.
+- Keep n8n credentials outside exported workflow files.
+- Use HTTPS and a proper secret-management solution in production.
+- Do not use the local development n8n configuration as a public deployment configuration.
+
+## 18. Current Scope and Future Enhancements
+
+### Implemented
+
+- Complaint intake API.
+- PostgreSQL persistence.
+- AI complaint analysis through n8n.
+- Priority-based queue routing.
+- Atomic processing claims.
+- Claim leases and retry handling.
+- Processing failure management.
+- Human approval for critical complaints.
+- Approval and rejection handling.
+- Complaint detail and queue listing APIs.
+- API-key authentication for n8n.
+- Exported n8n workflow maintained in the repository.
+
+### Planned Enhancements
+
+- Scheduled and automatic n8n workflow execution.
+- More comprehensive n8n error-handling and monitoring.
+- Improved processing observability and execution logs.
+- Integration with Google Sheets and CSV complaint sources.
+- Email and WhatsApp complaint ingestion.
+- Integration with an actual logistics/dispatch system.
+- Operational dashboard and reporting.
+- Production-grade authentication and authorization for human reviewers.
+- Automated tests for the complete complaint lifecycle.
+
+---
+
+## License
+
+This project is currently developed as a learning and engineering practice project. Add an appropriate license before distributing it publicly.
